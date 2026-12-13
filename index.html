@@ -30,24 +30,90 @@
 
 <body>
 
-  <!-- APP CONTAINER -->
-  <div class="app-container">
+  <!-- PORTAL LAYOUT WRAPPER (SIDEBAR + MAIN WORKSPACE) -->
+  <div class="portal-layout">
+    <!-- SIDEBAR OVERLAY (MOBILE) -->
+    <div class="sidebar-overlay no-print" id="sidebarOverlay"></div>
 
-    <!-- NAVIGATION BAR -->
-    <header class="app-header no-print">
-      <div class="brand">
-        <div class="brand-icon">
-          <i class="fa-solid fa-trophy"></i>
-        </div>
+    <!-- MODERN SPORT EDUCATION SIDEBAR -->
+    <aside class="portal-sidebar no-print" id="portalSidebar">
+      <div class="sidebar-brand">
+        <img src="logo.png" alt="Logo SMAN 2 Ciamis" class="sidebar-logo" onerror="this.style.display='none'">
         <div>
-          <h1>Asesmen Autentik PJOK <span class="badge-fase">Fase E/F SMA</span></h1>
-          <p class="subtitle">Platform Evaluasi Unjuk Kerja, TPACK & Pembelajaran Berdiferensiasi</p>
+          <div class="sidebar-title">Asesmen PJOK</div>
+          <div class="sidebar-subtitle">SMAN 2 Ciamis</div>
         </div>
       </div>
 
-      <div class="header-actions">
+      <nav class="sidebar-nav" aria-label="Navigasi Portal">
+        <a href="#top" class="sidebar-link active" data-nav="dashboard">
+          <i class="fa-solid fa-gauge-high"></i>
+          <span>Dashboard</span>
+        </a>
+        <a href="#kopSection" class="sidebar-link" data-nav="identitas">
+          <i class="fa-solid fa-school"></i>
+          <span>Identitas &amp; Kop</span>
+        </a>
+        <a href="#tableSection" class="sidebar-link" data-nav="penilaian">
+          <i class="fa-solid fa-clipboard-user"></i>
+          <span>Penilaian Unjuk Kerja</span>
+        </a>
+        <a href="#rubricFinalSection" class="sidebar-link" data-nav="rubrik-final">
+          <i class="fa-solid fa-clipboard-check"></i>
+          <span>Rubrik Final</span>
+        </a>
+        <button type="button" class="sidebar-link sidebar-action-btn" data-trigger="btnManageRubric">
+          <i class="fa-solid fa-sliders"></i>
+          <span>Kelola Rubrik</span>
+        </button>
+        <button type="button" class="sidebar-link sidebar-action-btn" data-trigger="btnExportExcel">
+          <i class="fa-solid fa-file-excel"></i>
+          <span>Ekspor Excel</span>
+        </button>
+        <button type="button" class="sidebar-link sidebar-action-btn" data-trigger="btnPrintPDF">
+          <i class="fa-solid fa-print"></i>
+          <span>Cetak / PDF</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="sidebar-user-card">
+          <div class="sidebar-user-avatar"><i class="fa-solid fa-user-tie"></i></div>
+          <div class="sidebar-user-info">
+            <div class="sidebar-user-name">Guru PJOK</div>
+            <div class="sidebar-user-role">Portal Kurikulum Merdeka</div>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- MAIN CONTENT AREA -->
+    <div class="portal-main" id="top">
+      <!-- APP CONTAINER -->
+      <div class="app-container">
+
+        <!-- NAVIGATION BAR -->
+        <header class="app-header no-print">
+          <div class="brand">
+            <button type="button" class="btn-sidebar-toggle" id="btnToggleSidebar" aria-label="Buka Menu">
+              <i class="fa-solid fa-bars"></i>
+            </button>
+            <div class="brand-icon">
+              <i class="fa-solid fa-trophy"></i>
+            </div>
+            <div>
+              <h1>Asesmen Autentik PJOK <span class="badge-fase">Fase E/F SMA</span></h1>
+              <p class="subtitle">Portal Penilaian Unjuk Kerja, TPACK &amp; Pembelajaran Berdiferensiasi</p>
+            </div>
+          </div>
+
+      <div class="header-actions" id="headerActionsToolbar">
         <button class="btn btn-outline" id="btnToggleTheme" title="Ganti Tema">
           <i class="fa-solid fa-moon"></i>
+        </button>
+        <button class="btn btn-outline" id="btnCloudSyncNav" title="Status Real-Time Cloud Sync Antar-Perangkat">
+          <i class="fa-solid fa-cloud" style="color: #4f46e5;"></i> <span id="navSyncText">Sync</span>
+          <span class="status-indicator-dot dot-online" id="navSyncDot"></span>
         </button>
         <button class="btn btn-secondary" id="btnManageRubric">
           <i class="fa-solid fa-sliders"></i> Kelola Rubrik
@@ -55,18 +121,44 @@
         <button class="btn btn-success" id="btnExportExcel">
           <i class="fa-solid fa-file-excel"></i> Unduh Excel (.xlsx)
         </button>
+        <select id="selectPrintPaperSize" class="select-input" title="Ukuran Kertas & Orientasi Cetak/PDF" style="width: auto; min-width: 145px; font-size: 0.82rem; padding: 6px 10px;">
+          <option value="A4 landscape">A4 Landscape</option>
+          <option value="A4 portrait">A4 Portrait</option>
+          <option value="215mm 330mm landscape">F4 / Folio Landscape</option>
+          <option value="215mm 330mm portrait">F4 / Folio Portrait</option>
+          <option value="letter landscape">Letter Landscape</option>
+          <option value="letter portrait">Letter Portrait</option>
+        </select>
         <button class="btn btn-primary" id="btnPrintPDF">
           <i class="fa-solid fa-print"></i> Cetak / PDF
         </button>
       </div>
     </header>
 
+    <!-- MODERN SPORT EDUCATION HERO BANNER -->
+    <section class="portal-hero no-print">
+      <div class="portal-hero-content">
+        <div class="portal-hero-badge"><i class="fa-solid fa-bolt"></i> Modern Sport Education Portal</div>
+        <h2>Asesmen Autentik PJOK — SMAN 2 Ciamis</h2>
+        <p>“Mengukur Kompetensi, Menginspirasi Prestasi” • Kelola rubrik dinamis, pemetaan kelompok, dan penilaian unjuk kerja secara real-time.</p>
+      </div>
+      <div class="portal-hero-actions">
+        <a href="#tableSection" class="hero-quick-btn"><i class="fa-solid fa-clipboard-user"></i> Mulai Penilaian</a>
+        <a href="#rubricFinalSection" class="hero-quick-btn hero-quick-btn-outline"><i class="fa-solid fa-clipboard-check"></i> Lihat Rubrik Final</a>
+      </div>
+    </section>
+
     <!-- DYNAMIC KOP DOKUMEN (PRINT & DISPLAY) WITH INTEGRATED TOP CLASS SELECTOR -->
-    <section class="card kop-card">
+    <section class="card kop-card" id="kopSection">
       <div class="kop-header-controls no-print">
-        <h3><i class="fa-solid fa-school"></i> Identitas & Kop Asesmen (Dinamis)</h3>
-        <span class="text-muted"><i class="fa-solid fa-pen-to-square"></i> Klik bidang teks / isi data di bawah untuk
-          mengubah identitas dokumen</span>
+        <div class="kop-header-top-row">
+          <h3><i class="fa-solid fa-school"></i> Identitas & Kop Asesmen (Dinamis)</h3>
+          <button type="button" class="btn btn-outline btn-sm btn-kop-toggle" id="btnToggleKopMobile" aria-expanded="true">
+            <i class="fa-solid fa-chevron-up"></i> <span>Tutup</span>
+          </button>
+        </div>
+        <span class="text-muted kop-helper-text"><i class="fa-solid fa-pen-to-square"></i> Klik bidang teks / isi data di bawah untuk mengubah identitas dokumen</span>
+        <div class="kop-collapsed-summary" id="kopCollapsedSummary"></div>
       </div>
 
       <div class="kop-document">
@@ -88,9 +180,15 @@
           </div>
 
           <div class="meta-item">
-            <label><i class="fa-solid fa-calendar-days"></i> Tahun Pelajaran:</label>
-            <input type="text" id="inputTahunPelajaran" value="2025-2026" class="editable-input"
-              placeholder="contoh: 2025-2026">
+            <label><i class="fa-solid fa-calendar-days"></i> Tahun Pelajaran & Semester:</label>
+            <div style="display: flex; gap: 6px;">
+              <input type="text" id="inputTahunPelajaran" value="2025-2026" class="editable-input"
+                placeholder="contoh: 2025-2026" style="width: 55%;">
+              <select id="inputSemester" class="select-input" style="width: 45%;">
+                <option value="Ganjil">Ganjil</option>
+                <option value="Genap">Genap</option>
+              </select>
+            </div>
           </div>
 
           <div class="meta-item">
@@ -183,7 +281,7 @@
     </section>
 
     <!-- MAIN SCORING & OBSERVATION TABLE -->
-    <section class="card table-card">
+    <section class="card table-card" id="tableSection">
       <div class="table-toolbar no-print">
         <div class="toolbar-left">
           <h3><i class="fa-solid fa-clipboard-check"></i> Lembar Observasi Unjuk Kerja Siswa</h3>
@@ -481,6 +579,47 @@
       </div>
     </section>
 
+    <!-- RUBRIK FINAL ASESMEN AUTENTIK (DINAMIS DARI PORTAL) -->
+    <section class="card rubric-final-section" id="rubricFinalSection" style="margin-bottom: 20px;">
+      <div class="rubric-final-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; border-bottom: 2px solid #e2e8f0; padding-bottom: 10px;">
+        <div>
+          <h3 style="margin: 0; font-size: 1.05rem; color: #0f172a;">
+            <i class="fa-solid fa-clipboard-check" style="color: #2563eb;"></i>
+            Rubrik Final Asesmen: <span id="rubricFinalSportName">Bola Basket</span>
+          </h3>
+          <p class="text-muted" style="margin: 4px 0 0; font-size: 0.85rem;" id="rubricFinalMetaSummary">
+            Kriteria, indikator capaian (Skor 1–4), dan interval predikat otomatis mengikuti konfigurasi rubrik aktif.
+          </p>
+        </div>
+        <button class="btn btn-secondary btn-sm no-print" id="btnEditRubricFromFinal" title="Ubah Rubrik Aktif">
+          <i class="fa-solid fa-sliders"></i> Sesuaikan Rubrik
+        </button>
+      </div>
+
+      <div class="table-responsive">
+        <table class="rubric-final-table" id="rubricFinalTable" style="width: 100%; border-collapse: collapse; font-size: 0.85rem;">
+          <thead>
+            <tr style="background: #f1f5f9; color: #1e293b;">
+              <th style="border: 1px solid #cbd5e1; padding: 8px; width: 40px; text-align: center;">No</th>
+              <th style="border: 1px solid #cbd5e1; padding: 8px; width: 130px;">Kategori</th>
+              <th style="border: 1px solid #cbd5e1; padding: 8px; width: 180px;">Kriteria Penilaian</th>
+              <th style="border: 1px solid #cbd5e1; padding: 8px; background: #ecfdf5; color: #065f46;">Skor 4 (Mahir)</th>
+              <th style="border: 1px solid #cbd5e1; padding: 8px; background: #eff6ff; color: #1e40af;">Skor 3 (Cakap)</th>
+              <th style="border: 1px solid #cbd5e1; padding: 8px; background: #fffbeb; color: #92400e;">Skor 2 (Layak)</th>
+              <th style="border: 1px solid #cbd5e1; padding: 8px; background: #fef2f2; color: #991b1b;">Skor 1 (Berkembang)</th>
+            </tr>
+          </thead>
+          <tbody id="rubricFinalBody">
+            <!-- Injected dynamically by JS from rubricEngine -->
+          </tbody>
+        </table>
+      </div>
+
+      <div id="rubricFinalIntervals" style="margin-top: 12px; display: flex; flex-wrap: wrap; gap: 10px; font-size: 0.82rem;">
+        <!-- Injected dynamically by JS from rubricEngine.getIntervals() -->
+      </div>
+    </section>
+
     <!-- LEMBAR TANDA TANGAN LEGITIMASI DINAMIS (DISPLAY & PRINT) -->
     <section class="card signature-section">
       <div class="sig-box">
@@ -499,6 +638,73 @@
       </div>
     </section>
 
+  </div>
+
+  </div>
+  </div>
+  <!-- MOBILE-FIRST BOTTOM NAVIGATION BAR -->
+  <nav class="mobile-bottom-nav no-print" id="mobileBottomNav" aria-label="Navigasi Mobile">
+    <button type="button" class="mobile-nav-item active" data-mobile-tab="penilaian">
+      <i class="fa-solid fa-clipboard-user"></i>
+      <span>Penilaian</span>
+    </button>
+    <button type="button" class="mobile-nav-item" data-mobile-tab="siswa">
+      <i class="fa-solid fa-users"></i>
+      <span>Siswa</span>
+    </button>
+    <button type="button" class="mobile-nav-item" data-mobile-tab="rubrik">
+      <i class="fa-solid fa-clipboard-check"></i>
+      <span>Rubrik</span>
+    </button>
+    <button type="button" class="mobile-nav-item" data-mobile-tab="lainnya" id="btnMobileMore">
+      <i class="fa-solid fa-ellipsis"></i>
+      <span>Lainnya</span>
+    </button>
+  </nav>
+
+  <!-- MOBILE MORE & PRINT SETTINGS SHEET -->
+  <div class="mobile-more-overlay no-print" id="mobileMoreOverlay"></div>
+  <div class="mobile-more-sheet no-print" id="mobileMoreSheet">
+    <div class="mobile-more-header">
+      <h4><i class="fa-solid fa-grid-2"></i> Menu Lainnya &amp; Pengaturan</h4>
+      <button type="button" class="btn-close-more" id="btnCloseMobileMore" aria-label="Tutup">&times;</button>
+    </div>
+    <div class="mobile-more-grid">
+      <button type="button" class="mobile-more-btn" data-more-action="kop">
+        <i class="fa-solid fa-school"></i><span>Identitas &amp; Kop</span>
+      </button>
+      <button type="button" class="mobile-more-btn" data-more-action="stats">
+        <i class="fa-solid fa-chart-pie"></i><span>Statistik</span>
+      </button>
+      <button type="button" class="mobile-more-btn" data-more-trigger="btnToggleTheme">
+        <i class="fa-solid fa-moon"></i><span>Night Mode</span>
+      </button>
+      <button type="button" class="mobile-more-btn" data-more-trigger="btnCloudSyncNav">
+        <i class="fa-solid fa-cloud"></i><span>Cloud Sync</span>
+      </button>
+      <button type="button" class="mobile-more-btn" data-more-trigger="btnManageRubric">
+        <i class="fa-solid fa-sliders"></i><span>Kelola Rubrik</span>
+      </button>
+      <button type="button" class="mobile-more-btn" data-more-trigger="btnExportExcel">
+        <i class="fa-solid fa-file-excel"></i><span>Ekspor Excel</span>
+      </button>
+    </div>
+    <div class="mobile-print-panel">
+      <label for="mobileSelectPaperSize"><i class="fa-solid fa-print"></i> Pengaturan Kertas &amp; PDF:</label>
+      <div style="display: flex; gap: 8px; margin-top: 6px;">
+        <select id="mobileSelectPaperSize" class="select-input" style="flex: 1;">
+          <option value="A4 landscape">A4 Landscape</option>
+          <option value="A4 portrait">A4 Portrait</option>
+          <option value="215mm 330mm landscape">F4 / Folio Landscape</option>
+          <option value="215mm 330mm portrait">F4 / Folio Portrait</option>
+          <option value="letter landscape">Letter Landscape</option>
+          <option value="letter portrait">Letter Portrait</option>
+        </select>
+        <button type="button" class="btn btn-primary" id="btnMobilePrintNow">
+          <i class="fa-solid fa-print"></i> Cetak / PDF
+        </button>
+      </div>
+    </div>
   </div>
 
   <!-- FLOATING ACTION BAR FOR MOBILE -->
@@ -521,13 +727,35 @@
     </button>
   </div>
 
-  <!-- MODAL: KELOLA KRITERIA DINAMIS (KATEGORI: PEMAIN | PERANGKAT PERTANDINGAN) -->
+  <!-- MODAL: KELOLA KRITERIA DINAMIS & REAL-TIME CLOUD SYNC -->
   <div class="modal-overlay" id="rubricModal">
     <div class="modal-card modal-rubric-card">
       <div class="modal-header rubric-modal-header">
-        <h2>Kriteria Dinamis</h2>
+        <div style="display: flex; align-items: center; gap: 8px;">
+          <h2><i class="fa-solid fa-sliders" style="color: var(--primary);"></i> Kelola & Input Rubrik Dinamis</h2>
+        </div>
         <button class="modal-close" id="btnCloseRubricModal" aria-label="Tutup"><i
             class="fa-solid fa-xmark"></i></button>
+      </div>
+
+      <!-- REAL-TIME CLOUD STATUS & ACTIONS BAR -->
+      <div class="rubric-sync-bar">
+        <div class="rubric-sync-badge" id="rubricSyncBadge" title="Klik untuk Pengaturan Real-Time Cloud Sync">
+          <span class="status-indicator-dot dot-online" id="rubricSyncDot"></span>
+          <span id="rubricSyncBadgeText">Cloud: Memeriksa...</span>
+        </div>
+        <div class="rubric-sync-actions">
+          <button type="button" class="btn-sync-action" id="btnOpenCloudSettings" title="Pengaturan Cloud Real-Time Firebase">
+            <i class="fa-solid fa-gear"></i> Cloud
+          </button>
+          <button type="button" class="btn-sync-action" id="btnExportRubricJson" title="Unduh File Cadangan Rubrik (.json)">
+            <i class="fa-solid fa-file-arrow-down"></i> Ekspor
+          </button>
+          <button type="button" class="btn-sync-action" id="btnImportRubricJson" title="Muat Rubrik dari File .json">
+            <i class="fa-solid fa-file-arrow-up"></i> Impor
+          </button>
+          <input type="file" id="inputRubricFile" accept=".json" style="display: none;">
+        </div>
       </div>
 
       <!-- EDITABLE TOPIC NAME INPUT IN MODAL -->
@@ -538,10 +766,15 @@
           placeholder="contoh: Pencak Silat, Renang, Panahan...">
       </div>
 
-      <!-- CATEGORY TABS (Pemain / Perangkat Pertandingan) -->
-      <div class="rubric-category-tabs" id="rubricCategoryTabs">
-        <button class="tab-pill active" data-cat="Pemain">Pemain</button>
-        <button class="tab-pill" data-cat="Perangkat Pertandingan">Perangkat Pertandingan</button>
+      <!-- CATEGORY TABS (Pemain / Perangkat Pertandingan / + Kategori) -->
+      <div class="rubric-category-bar">
+        <div class="rubric-category-tabs" id="rubricCategoryTabs">
+          <button class="tab-pill active" data-cat="Pemain">Pemain</button>
+          <button class="tab-pill" data-cat="Perangkat Pertandingan">Perangkat Pertandingan</button>
+        </div>
+        <button class="btn-add-category" id="btnAddCategoryTab" title="Tambah Kategori Kustom Baru">
+          <i class="fa-solid fa-plus"></i> Kategori
+        </button>
       </div>
 
       <div class="modal-body rubric-modal-body">
@@ -555,12 +788,95 @@
       </div>
 
       <div class="modal-footer rubric-modal-footer"
-        style="display: flex; gap: 8px; justify-content: space-between; align-items: center;">
+        style="display: flex; gap: 8px; justify-content: space-between; align-items: center; flex-wrap: wrap;">
         <button class="btn btn-secondary" id="btnResetRubricDefault" style="font-size: 0.8rem;"
           title="Reset Kriteria Ke Standar Rubrik Resmi">
-          <i class="fa-solid fa-rotate-left"></i> Reset Ke Standar Rubrik
+          <i class="fa-solid fa-rotate-left"></i> Reset Standar
         </button>
-        <button class="btn-save-primary" id="btnSaveRubric">Simpan Perubahan Topik</button>
+        <button class="btn-save-primary" id="btnSaveRubric" style="flex: 1; min-width: 180px;">
+          <i class="fa-solid fa-floppy-disk"></i> Simpan & Sinkronkan
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: PENGATURAN CLOUD SYNC REALTIME (FIREBASE) -->
+  <div class="modal-overlay" id="cloudSyncModal">
+    <div class="modal-card" style="max-width: 560px; width: 95%;">
+      <div class="modal-header">
+        <h3><i class="fa-solid fa-cloud" style="color: #4f46e5;"></i> Pengaturan Real-Time Cloud Sync</h3>
+        <button class="modal-close" id="btnCloseCloudModal" aria-label="Tutup"><i
+            class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="modal-body" style="padding: 16px 20px; display: flex; flex-direction: column; gap: 14px; max-height: 75vh; overflow-y: auto;">
+        <div class="cloud-info-box">
+          <i class="fa-solid fa-circle-info" style="color: #4f46e5; font-size: 1.15rem; margin-top: 2px;"></i>
+          <p style="margin: 0; font-size: 0.84rem; line-height: 1.45; color: #334155;">
+            Sinkronisasi real-time menghubungkan web asesmen ini di <strong>GitHub Pages</strong> dengan <strong>Firebase Realtime Database</strong>. Setiap kali rubrik disimpan di salah satu perangkat (Laptop/HP), semua perangkat dengan <strong>Kode Ruang</strong> yang sama akan langsung menampilkan rubrik terbaru seketika tanpa reload!
+          </p>
+        </div>
+
+        <div class="form-group">
+          <label style="font-weight: 700; font-size: 0.88rem; color: #1e293b; display: flex; justify-content: space-between; margin-bottom: 6px;">
+            <span><i class="fa-solid fa-key" style="color: #4f46e5;"></i> Kode Ruang / ID Sinkronisasi:</span>
+            <span style="font-weight: 500; font-size: 0.78rem; color: #64748b;">(Semua perangkat wajib sama)</span>
+          </label>
+          <input type="text" id="inputSyncRoomKey" class="editable-input" value="SMAN2CIAMIS" placeholder="contoh: SMAN2CIAMIS" style="font-weight: 700; text-transform: uppercase; width: 100%;">
+          <small class="text-muted" style="font-size: 0.78rem; margin-top: 4px; display: block;">Contoh: <strong>SMAN2CIAMIS</strong> atau <strong>GURU_PJOK_01</strong>. Gunakan kode yang sama di HP dan Laptop Anda.</small>
+        </div>
+
+        <div class="form-group">
+          <label style="font-weight: 700; font-size: 0.88rem; color: #1e293b; margin-bottom: 6px; display: block;">
+            <i class="fa-solid fa-mobile-screen" style="color: #4f46e5;"></i> Nama Perangkat Ini:
+          </label>
+          <input type="text" id="inputSyncDeviceName" class="editable-input" style="width: 100%;" placeholder="contoh: Laptop Guru PJOK, HP Android Afriadi">
+        </div>
+
+        <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 12px 14px;">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+            <strong style="font-size: 0.85rem; color: #1e293b;"><i class="fa-solid fa-database" style="color: #f59e0b;"></i> Konfigurasi Firebase</strong>
+            <button type="button" class="btn btn-outline-sm" id="btnUseDefaultFirebase" style="font-size: 0.75rem; padding: 4px 8px;">
+              Gunakan Default Proyek
+            </button>
+          </div>
+
+          <div class="form-group" style="margin-bottom: 8px;">
+            <label style="font-size: 0.78rem; font-weight: 600; color: #475569; margin-bottom: 4px; display: block;">Database URL (Realtime DB):</label>
+            <input type="text" id="inputFirebaseDbUrl" class="editable-input" style="font-size: 0.82rem; width: 100%;" placeholder="https://asesmen-autentik-bola-voli-default-rtdb.asia-southeast1.firebasedatabase.app">
+          </div>
+
+          <div class="form-group" style="margin-bottom: 8px;">
+            <label style="font-size: 0.78rem; font-weight: 600; color: #475569; margin-bottom: 4px; display: block;">API Key:</label>
+            <input type="password" id="inputFirebaseApiKey" class="editable-input" style="font-size: 0.82rem; width: 100%;" placeholder="AIzaSy...">
+          </div>
+
+          <div class="form-group" style="margin-bottom: 0;">
+            <label style="font-size: 0.78rem; font-weight: 600; color: #475569; margin-bottom: 4px; display: block;">Project ID:</label>
+            <input type="text" id="inputFirebaseProjectId" class="editable-input" style="font-size: 0.82rem; width: 100%;" placeholder="asesmen-autentik-bola-voli">
+          </div>
+        </div>
+
+        <div id="cloudConnectionStatusBox" style="padding: 10px 12px; background: #f1f5f9; border-radius: 10px; font-size: 0.82rem; display: flex; align-items: center; gap: 8px;">
+          <span class="status-indicator-dot dot-online" id="cloudStatusModalDot"></span>
+          <span id="cloudStatusModalMsg">Status: Siap dihubungkan</span>
+        </div>
+      </div>
+
+      <div class="modal-footer" style="padding: 14px 20px; display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap;">
+        <div style="display: flex; gap: 6px;">
+          <button type="button" class="btn btn-secondary-sm" id="btnManualPullCloud" title="Ambil rubrik paling mutakhir dari cloud sekarang">
+            <i class="fa-solid fa-cloud-arrow-down"></i> Tarik Cloud
+          </button>
+          <button type="button" class="btn btn-secondary-sm" id="btnManualPushCloud" title="Kirim rubrik saat ini ke cloud">
+            <i class="fa-solid fa-cloud-arrow-up"></i> Kirim Cloud
+          </button>
+        </div>
+        <div style="display: flex; gap: 8px;">
+          <button type="button" class="btn btn-secondary" id="btnCancelCloudModal">Batal</button>
+          <button type="button" class="btn btn-primary" id="btnSaveCloudSettings">
+            <i class="fa-solid fa-check"></i> Simpan & Hubungkan
+          </button>
+        </div>
       </div>
     </div>
   </div>
@@ -831,11 +1147,15 @@
     <i class="fa-solid fa-circle-check"></i> <span id="toastMsg">Perubahan berhasil disimpan!</span>
   </div>
 
-  <!-- SCRIPTS -->
+  <!-- SCRIPTS & CLOUD REALTIME SYNC (FIREBASE COMPAT) -->
+  <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+  <script src="js/firebase-config.js"></script>
+  <script src="js/rubric-sync.js"></script>
   <script src="js/rubric-engine.js"></script>
   <script src="js/excel-exporter.js"></script>
   <!-- Cache buster to ensure the newest app.js is always loaded -->
-  <script src="js/app.js?v=202608301902"></script>
+  <script src="js/app.js?v=202610311545"></script>
 </body>
 
 </html>
