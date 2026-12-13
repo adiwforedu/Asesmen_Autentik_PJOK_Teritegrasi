@@ -10,6 +10,20 @@
 document.addEventListener('DOMContentLoaded', () => {
   // Initialize Rubric Engine
   const rubricEngine = new RubricEngine('basket');
+  window.rubricEngine = rubricEngine;
+
+  function getTodayWIB() {
+    try {
+      return new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'Asia/Jakarta',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit'
+      }).format(new Date());
+    } catch (e) {
+      return new Date().toISOString().split('T')[0];
+    }
+  }
 
   // Application State
   const state = {
@@ -18,8 +32,9 @@ document.addEventListener('DOMContentLoaded', () => {
       sekolah: 'SMA NEGERI 2 CIAMIS',
       subHeader: 'TAHUN PELAJARAN 2025-2026',
       tahunPelajaran: '2025-2026',
+      semester: 'Ganjil',
       kelas: 'Fase E (Kelas X E-1)',
-      tanggal: new Date().toISOString().split('T')[0],
+      tanggal: getTodayWIB(),
       olahraga: 'Bola Basket',
       guru: 'Afriadi Nugraha Sulaeman, S.Pd.',
       nipGuru: '19780512 200501 1 003',
@@ -34,6 +49,8 @@ document.addEventListener('DOMContentLoaded', () => {
     activeModalCategory: 'Pemain',
     isUserImported: false,
     students: [],
+    contextScores: {},
+    contextDates: {},
     currentLineup: {
       hash: '', // combination of sport, kelas, kelompok
       startersA: [],
@@ -91,6 +108,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // Inputs Identitas
   const inputTahunPelajaran = document.getElementById('inputTahunPelajaran');
+  const inputSemester = document.getElementById('inputSemester');
   const inputTanggal = document.getElementById('inputTanggal');
   const inputGuru = document.getElementById('inputGuru');
   const inputNipGuru = document.getElementById('inputNipGuru');
@@ -209,7 +227,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Sync input form fields
     inputTahunPelajaran.value = state.meta.tahunPelajaran || '2025-2026';
-    state.meta.subHeader = `TAHUN PELAJARAN ${inputTahunPelajaran.value}`;
+    if (inputSemester) {
+      inputSemester.value = state.meta.semester || 'Ganjil';
+    }
+    state.meta.subHeader = `TAHUN PELAJARAN ${inputTahunPelajaran.value} • SEMESTER ${(state.meta.semester || 'Ganjil').toUpperCase()}`;
     document.getElementById('dispSubHeader').innerText = state.meta.subHeader;
     inputTanggal.value = state.meta.tanggal || new Date().toISOString().split('T')[0];
     inputGuru.value = state.meta.guru || 'Afriadi Nugraha Sulaeman, S.Pd.';
@@ -241,8 +262,45 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
+  function getAssessmentContextKey(sportKey = null) {
+    const tp = (state.meta.tahunPelajaran || '2025-2026').trim();
+    const sem = (state.meta.semester || 'Ganjil').trim();
+    const sport = sportKey || rubricEngine.currentSport || 'basket';
+    return `${tp}|${sem}|${sport}`;
+  }
+
+  function saveCurrentContextScores(explicitKey = null) {
+    const key = explicitKey || getAssessmentContextKey();
+    if (!state.contextScores) state.contextScores = {};
+    if (!state.contextDates) state.contextDates = {};
+    const bucket = {};
+    state.students.forEach(s => {
+      if (s && s.id && s.scores && Object.keys(s.scores).length > 0) {
+        bucket[s.id] = Object.assign({}, s.scores);
+      }
+    });
+    state.contextScores[key] = bucket;
+    if (state.meta.tanggal) {
+      state.contextDates[key] = state.meta.tanggal;
+    }
+  }
+
+  function restoreContextScores(explicitKey = null) {
+    const key = explicitKey || getAssessmentContextKey();
+    const bucket = (state.contextScores && state.contextScores[key]) ? state.contextScores[key] : {};
+    state.students.forEach(s => {
+      if (s && s.id) {
+        s.scores = bucket[s.id] ? Object.assign({}, bucket[s.id]) : {};
+      }
+    });
+    const savedDate = (state.contextDates && state.contextDates[key]) ? state.contextDates[key] : getTodayWIB();
+    state.meta.tanggal = savedDate;
+    if (inputTanggal) inputTanggal.value = savedDate;
+  }
+
   function saveState() {
     try {
+      saveCurrentContextScores();
       const payload = {
         meta: state.meta,
         currentSport: rubricEngine.currentSport,
@@ -251,6 +309,8 @@ document.addEventListener('DOMContentLoaded', () => {
         selectedKelompok: state.selectedKelompok,
         isUserImported: state.isUserImported,
         students: state.students,
+        contextScores: state.contextScores || {},
+        contextDates: state.contextDates || {},
         matchResults: state.matchResults || {}
       };
       localStorage.setItem('pjok_assessment_state', JSON.stringify(payload));
@@ -499,8 +559,64 @@ document.addEventListener('DOMContentLoaded', () => {
     renderStats();
     renderSignatures();
     renderMatchEvidencePrint();
+    renderRubricFinal();
     if (elCourtVisualizerPanel && elCourtVisualizerPanel.style.display !== 'none') {
       renderCourtVisualizer();
+    }
+  }
+
+  function renderRubricFinal() {
+    const elSportName = document.getElementById('rubricFinalSportName');
+    const elMetaSummary = document.getElementById('rubricFinalMetaSummary');
+    const elBody = document.getElementById('rubricFinalBody');
+    const elIntervals = document.getElementById('rubricFinalIntervals');
+    if (!elBody) return;
+
+    const sportName = rubricEngine.getSportName();
+    const criteria = rubricEngine.getCriteria();
+    const maxScore = rubricEngine.getMaxScore();
+    const minScore = rubricEngine.getMinScore();
+    const intervals = rubricEngine.getIntervals();
+
+    if (elSportName) elSportName.innerText = sportName;
+    if (elMetaSummary) {
+      elMetaSummary.innerText = `${criteria.length} Kriteria Aktif • Rentang Skor Total: ${minScore}–${maxScore} (Skala 1–4 per kriteria)`;
+    }
+
+    if (criteria.length === 0) {
+      elBody.innerHTML = `<tr><td colspan="7" style="text-align:center; padding: 16px; color: #64748b;">Belum ada kriteria rubrik aktif untuk topik ini.</td></tr>`;
+    } else {
+      elBody.innerHTML = criteria.map((c, idx) => {
+        const d = c.descriptors || {};
+        return `
+          <tr>
+            <td style="border: 1px solid #cbd5e1; padding: 7px; text-align: center; font-weight: 600;">${idx + 1}</td>
+            <td style="border: 1px solid #cbd5e1; padding: 7px; font-weight: 500; color: #334155;">${escapeHtml(c.category || '-')}</td>
+            <td style="border: 1px solid #cbd5e1; padding: 7px; font-weight: 600; color: #0f172a;">${escapeHtml(c.name || '-')}</td>
+            <td style="border: 1px solid #cbd5e1; padding: 7px; background: #f0fdf4;">${escapeHtml(d[4] || '-')}</td>
+            <td style="border: 1px solid #cbd5e1; padding: 7px; background: #f8fafc;">${escapeHtml(d[3] || '-')}</td>
+            <td style="border: 1px solid #cbd5e1; padding: 7px; background: #fffbeb;">${escapeHtml(d[2] || '-')}</td>
+            <td style="border: 1px solid #cbd5e1; padding: 7px; background: #fef2f2;">${escapeHtml(d[1] || '-')}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    if (elIntervals && intervals) {
+      elIntervals.innerHTML = `
+        <span style="background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0; padding: 4px 10px; border-radius: 6px; font-weight: 600;">
+          Mahir: ${intervals.mahir.min}–${intervals.mahir.max}
+        </span>
+        <span style="background: #eff6ff; color: #1e40af; border: 1px solid #bfdbfe; padding: 4px 10px; border-radius: 6px; font-weight: 600;">
+          Cakap: ${intervals.cakap.min}–${intervals.cakap.max}
+        </span>
+        <span style="background: #fffbeb; color: #92400e; border: 1px solid #fde68a; padding: 4px 10px; border-radius: 6px; font-weight: 600;">
+          Layak: ${intervals.layak.min}–${intervals.layak.max}
+        </span>
+        <span style="background: #fef2f2; color: #991b1b; border: 1px solid #fecaca; padding: 4px 10px; border-radius: 6px; font-weight: 600;">
+          Berkembang: ${intervals.berkembang.min}–${intervals.berkembang.max}
+        </span>
+      `;
     }
   }
 
@@ -927,10 +1043,63 @@ document.addEventListener('DOMContentLoaded', () => {
   // -------------------------------------------------------------
   // DYNAMIC RUBRIC MODAL & TOPIC EDITING
   // -------------------------------------------------------------
+  // RUBRIC MODAL & REALTIME CLOUD STATUS LOGIC
+  // -------------------------------------------------------------
+  function updateCloudSyncUI(status) {
+    const navText = document.getElementById('navSyncText');
+    const navDot = document.getElementById('navSyncDot');
+    const rubricBadgeText = document.getElementById('rubricSyncBadgeText');
+    const rubricDot = document.getElementById('rubricSyncDot');
+    const modalDot = document.getElementById('cloudStatusModalDot');
+    const modalMsg = document.getElementById('cloudStatusModalMsg');
+
+    const isConnected = status && status.isConnected;
+    const isInit = status && status.isInitialized;
+    const room = status && status.roomKey ? status.roomKey : 'SMAN2CIAMIS';
+
+    let dotClass = 'dot-offline';
+    let textShort = 'Offline';
+    let textLong = `Mode Lokal (${room})`;
+
+    if (isConnected) {
+      dotClass = 'dot-online';
+      textShort = 'Live';
+      textLong = `Cloud: Terhubung [${room}]`;
+    } else if (isInit) {
+      dotClass = 'dot-syncing';
+      textShort = 'Menghubungkan';
+      textLong = `Menghubungkan ke [${room}]...`;
+    }
+
+    if (navDot) navDot.className = `status-indicator-dot ${dotClass}`;
+    if (navText) navText.innerText = textShort;
+    if (rubricDot) rubricDot.className = `status-indicator-dot ${dotClass}`;
+    if (rubricBadgeText) rubricBadgeText.innerText = textLong;
+    if (modalDot) modalDot.className = `status-indicator-dot ${dotClass}`;
+    if (modalMsg) {
+      modalMsg.innerText = isConnected
+        ? `Terhubung Real-Time ke Firebase (Ruang: ${room}, Perangkat: ${status.deviceName || 'Web'})`
+        : (status.message || 'Mode Penyimpanan Lokal (Belum Terhubung Cloud)');
+    }
+  }
+
+  if (window.RubricSync) {
+    window.RubricSync.onStatusChange(updateCloudSyncUI);
+  }
+
   function openRubricModal() {
     inputModalTopicName.value = rubricEngine.getSportName();
     state.activeModalCategory = rubricEngine.getActiveCategory() || 'Pemain';
     if (state.activeModalCategory === 'Perangkat') state.activeModalCategory = 'Perangkat Pertandingan';
+
+    if (window.RubricSync) {
+      updateCloudSyncUI({
+        isInitialized: window.RubricSync.isInitialized,
+        isConnected: window.RubricSync.isConnected,
+        roomKey: window.RubricSync.roomKey,
+        deviceName: window.RubricSync.deviceName
+      });
+    }
 
     renderRubricCategoryTabs();
     renderRubricModalCards();
@@ -943,6 +1112,7 @@ document.addEventListener('DOMContentLoaded', () => {
     categories.forEach(cat => {
       const cleanCatName = cat === 'Perangkat' ? 'Perangkat Pertandingan' : cat;
       const btn = document.createElement('button');
+      btn.type = 'button';
       btn.className = `tab-pill ${cleanCatName === state.activeModalCategory ? 'active' : ''}`;
       btn.dataset.cat = cleanCatName;
       btn.innerText = cleanCatName;
@@ -976,41 +1146,117 @@ document.addEventListener('DOMContentLoaded', () => {
       const d3 = crit.descriptors ? crit.descriptors[3] : '';
       const d4 = crit.descriptors ? crit.descriptors[4] : '';
 
+      const isFirst = index === 0;
+      const isLast = index === currentCatCriteria.length - 1;
+
       card.innerHTML = `
         <div class="crit-box-header">
-          <span class="crit-box-title">Judul Kriteria ${index + 1}</span>
-          <button class="btn-trash-crit btn-remove-card" title="Hapus Kriteria"><i class="fa-solid fa-trash-can"></i></button>
+          <span class="crit-box-title">
+            <i class="fa-solid fa-list-check" style="color: #4f46e5;"></i> Kriteria #${index + 1}
+          </span>
+          <div class="crit-header-actions">
+            <button type="button" class="btn-move-crit btn-move-up" title="Geser ke Atas" ${isFirst ? 'disabled' : ''}>
+              <i class="fa-solid fa-chevron-up"></i>
+            </button>
+            <button type="button" class="btn-move-crit btn-move-down" title="Geser ke Bawah" ${isLast ? 'disabled' : ''}>
+              <i class="fa-solid fa-chevron-down"></i>
+            </button>
+            <button type="button" class="btn-trash-crit btn-remove-card" title="Hapus Kriteria">
+              <i class="fa-solid fa-trash-can"></i>
+            </button>
+          </div>
         </div>
-        <input type="text" class="crit-title-input input-crit-name" value="${escapeHtml(crit.name)}">
+        
+        <div>
+          <label style="font-size: 0.78rem; font-weight: 700; color: #475569; margin-bottom: 4px; display: block;">
+            Nama / Aspek Unjuk Kerja:
+          </label>
+          <input type="text" class="crit-title-input input-crit-name" value="${escapeHtml(crit.name)}" placeholder="Contoh: Passing Bawah, Posisi Pemain...">
+        </div>
         
         <div class="desc-field-group">
-          <label>Deskripsi 1</label>
-          <textarea class="desc-textarea input-desc-1">${escapeHtml(d1)}</textarea>
+          <label><span class="desc-level-badge desc-level-1">Skor 1</span> Kurang / Berkembang</label>
+          <textarea class="desc-textarea input-desc-1" placeholder="Deskripsi unjuk kerja skor 1...">${escapeHtml(d1)}</textarea>
         </div>
 
         <div class="desc-field-group">
-          <label>Deskripsi 2</label>
-          <textarea class="desc-textarea input-desc-2">${escapeHtml(d2)}</textarea>
+          <label><span class="desc-level-badge desc-level-2">Skor 2</span> Cukup / Layak</label>
+          <textarea class="desc-textarea input-desc-2" placeholder="Deskripsi unjuk kerja skor 2...">${escapeHtml(d2)}</textarea>
         </div>
 
         <div class="desc-field-group">
-          <label>Deskripsi 3</label>
-          <textarea class="desc-textarea input-desc-3">${escapeHtml(d3)}</textarea>
+          <label><span class="desc-level-badge desc-level-3">Skor 3</span> Baik / Cakap</label>
+          <textarea class="desc-textarea input-desc-3" placeholder="Deskripsi unjuk kerja skor 3...">${escapeHtml(d3)}</textarea>
         </div>
 
         <div class="desc-field-group">
-          <label>Deskripsi 4</label>
-          <textarea class="desc-textarea input-desc-4">${escapeHtml(d4)}</textarea>
+          <label><span class="desc-level-badge desc-level-4">Skor 4</span> Sangat Baik / Mahir</label>
+          <textarea class="desc-textarea input-desc-4" placeholder="Deskripsi unjuk kerja skor 4...">${escapeHtml(d4)}</textarea>
         </div>
       `;
 
-      card.querySelector('.btn-remove-card').addEventListener('click', () => card.remove());
+      // Move Up
+      card.querySelector('.btn-move-up').addEventListener('click', () => {
+        saveCurrentModalInputsToState();
+        const fullList = rubricEngine.getCriteria();
+        const activeIdx = fullList.findIndex(c => c.id === crit.id);
+        // Cari kriteria kategori yang sama sebelumnya
+        let prevSameCatIdx = -1;
+        for (let i = activeIdx - 1; i >= 0; i--) {
+          const cat = fullList[i].category === 'Perangkat' ? 'Perangkat Pertandingan' : (fullList[i].category || 'Pemain');
+          if (cat === state.activeModalCategory) {
+            prevSameCatIdx = i;
+            break;
+          }
+        }
+        if (prevSameCatIdx !== -1) {
+          const temp = fullList[activeIdx];
+          fullList[activeIdx] = fullList[prevSameCatIdx];
+          fullList[prevSameCatIdx] = temp;
+          rubricEngine.setCriteria(fullList);
+          renderRubricModalCards();
+        }
+      });
+
+      // Move Down
+      card.querySelector('.btn-move-down').addEventListener('click', () => {
+        saveCurrentModalInputsToState();
+        const fullList = rubricEngine.getCriteria();
+        const activeIdx = fullList.findIndex(c => c.id === crit.id);
+        // Cari kriteria kategori yang sama setelahnya
+        let nextSameCatIdx = -1;
+        for (let i = activeIdx + 1; i < fullList.length; i++) {
+          const cat = fullList[i].category === 'Perangkat' ? 'Perangkat Pertandingan' : (fullList[i].category || 'Pemain');
+          if (cat === state.activeModalCategory) {
+            nextSameCatIdx = i;
+            break;
+          }
+        }
+        if (nextSameCatIdx !== -1) {
+          const temp = fullList[activeIdx];
+          fullList[activeIdx] = fullList[nextSameCatIdx];
+          fullList[nextSameCatIdx] = temp;
+          rubricEngine.setCriteria(fullList);
+          renderRubricModalCards();
+        }
+      });
+
+      // Remove Card
+      card.querySelector('.btn-remove-card').addEventListener('click', () => {
+        if (confirm(`Hapus kriteria "${crit.name || 'ini'}"?`)) {
+          card.remove();
+          saveCurrentModalInputsToState();
+          renderRubricModalCards();
+        }
+      });
+
       rubricCriteriaList.appendChild(card);
     });
 
     if (currentCatCriteria.length === 0) {
-      rubricCriteriaList.innerHTML = `<div style="text-align:center; padding: 20px; color: var(--text-muted);">
-        Belum ada kriteria untuk kategori <strong>${state.activeModalCategory}</strong>. Klik tombol di bawah untuk menambah.
+      rubricCriteriaList.innerHTML = `<div style="text-align:center; padding: 24px; color: var(--text-muted); background: #f8fafc; border-radius: 12px; border: 1.5px dashed #cbd5e1;">
+        <i class="fa-solid fa-clipboard-list" style="font-size: 2rem; color: #94a3b8; margin-bottom: 8px; display: block;"></i>
+        Belum ada kriteria untuk kategori <strong>${state.activeModalCategory}</strong>.<br>Klik tombol <strong>+ Tambah Kriteria Baru</strong> di bawah.
       </div>`;
     }
   }
@@ -1969,14 +2215,14 @@ document.addEventListener('DOMContentLoaded', () => {
     let winnerBadge = '';
     if (data.status === 'finished') {
       if (data.scoreA > data.scoreB) {
-        winnerBadge = `<span style="background: #10b981; color: #fff; font-size: 0.75rem; font-weight: 800; padding: 3px 8px; border-radius: 4px;"><i class="fa-solid fa-crown"></i> Pemenang: ${escapeHtml(teamA)}</span>`;
+        winnerBadge = `<span class="evidence-status-badge badge-win-a"><i class="fa-solid fa-crown"></i> Pemenang: ${escapeHtml(teamA)}</span>`;
       } else if (data.scoreB > data.scoreA) {
-        winnerBadge = `<span style="background: #3b82f6; color: #fff; font-size: 0.75rem; font-weight: 800; padding: 3px 8px; border-radius: 4px;"><i class="fa-solid fa-crown"></i> Pemenang: ${escapeHtml(teamB)}</span>`;
+        winnerBadge = `<span class="evidence-status-badge badge-win-b"><i class="fa-solid fa-crown"></i> Pemenang: ${escapeHtml(teamB)}</span>`;
       } else {
-        winnerBadge = `<span style="background: #64748b; color: #fff; font-size: 0.75rem; font-weight: 800; padding: 3px 8px; border-radius: 4px;">Hasil Imbang (Seri)</span>`;
+        winnerBadge = `<span class="evidence-status-badge badge-draw"><i class="fa-solid fa-handshake"></i> Hasil Imbang (Seri)</span>`;
       }
     } else {
-      winnerBadge = `<span style="background: #f59e0b; color: #fff; font-size: 0.75rem; font-weight: 800; padding: 3px 8px; border-radius: 4px; display: inline-block; white-space: nowrap;"><i class="fa-solid fa-stopwatch"></i> Status: Sedang Berlangsung</span>`;
+      winnerBadge = `<span class="evidence-status-badge badge-ongoing"><i class="fa-solid fa-stopwatch"></i> Sedang Berlangsung</span>`;
     }
 
     // Collect active officials
@@ -2001,14 +2247,20 @@ document.addEventListener('DOMContentLoaded', () => {
     elPrintContent.innerHTML = `
         <div class="evidence-grid">
           <div class="evidence-score-card">
-            <div>
-              <div style="font-size: 0.75rem; font-weight: 800; color: #64748b; text-transform: uppercase;">Skor Akhir Laga</div>
-              <div style="font-size: 1.1rem; font-weight: 800; color: #1e293b; margin-top: 4px;">
-                ${escapeHtml(teamB)} <span class="evidence-score-num" style="color: #3b82f6;">${data.scoreB}</span> - <span class="evidence-score-num" style="color: #10b981;">${data.scoreA}</span> ${escapeHtml(teamA)}
-              </div>
-              ${data.period ? `<div style="font-size: 0.75rem; color: #475569; margin-top: 2px;">Rincian Set/Babak: <strong>${escapeHtml(data.period)}</strong></div>` : ''}
+            <div class="evidence-score-header">
+              <span class="evidence-card-label">Skor Akhir Laga</span>
+              ${winnerBadge}
             </div>
-            <div>${winnerBadge}</div>
+            <div class="evidence-scoreboard-row">
+              <span class="evidence-team-pill team-b">${escapeHtml(teamB)}</span>
+              <span class="evidence-score-center">
+                <span class="evidence-score-num" style="color: #2563eb;">${data.scoreB}</span>
+                <span class="evidence-score-sep">–</span>
+                <span class="evidence-score-num" style="color: #059669;">${data.scoreA}</span>
+              </span>
+              <span class="evidence-team-pill team-a">${escapeHtml(teamA)}</span>
+            </div>
+            ${data.period ? `<div style="font-size: 0.78rem; color: #475569; margin-top: 6px; text-align: center;">Rincian Set/Babak: <strong>${escapeHtml(data.period)}</strong></div>` : ''}
           </div>
 
           <div class="evidence-score-card">
@@ -2589,12 +2841,188 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     // Inputs LIVE Sync with Signatures & Header Title
-    inputTahunPelajaran.addEventListener('input', (e) => {
-      const val = e.target.value;
-      state.meta.tahunPelajaran = val;
-      state.meta.subHeader = `TAHUN PELAJARAN ${val.trim()}`;
+    function updateSubHeaderText() {
+      const tp = (inputTahunPelajaran.value || '2025-2026').trim();
+      const sem = (inputSemester ? inputSemester.value : state.meta.semester || 'Ganjil').toUpperCase();
+      state.meta.subHeader = `TAHUN PELAJARAN ${tp} • SEMESTER ${sem}`;
       document.getElementById('dispSubHeader').innerText = state.meta.subHeader;
+    }
+
+    inputTahunPelajaran.addEventListener('input', (e) => {
+      saveCurrentContextScores();
+      state.meta.tahunPelajaran = e.target.value;
+      updateSubHeaderText();
+      restoreContextScores();
+      renderAll();
       saveState();
+    });
+
+    if (inputSemester) {
+      inputSemester.addEventListener('change', (e) => {
+        saveCurrentContextScores();
+        state.meta.semester = e.target.value;
+        updateSubHeaderText();
+        restoreContextScores();
+        renderAll();
+        saveState();
+      });
+    }
+
+    const btnEditRubricFromFinal = document.getElementById('btnEditRubricFromFinal');
+    if (btnEditRubricFromFinal) {
+      btnEditRubricFromFinal.addEventListener('click', () => {
+        const manageBtn = document.getElementById('btnManageRubric');
+        if (manageBtn) manageBtn.click();
+      });
+    }
+
+    // Dynamic Print Paper Size & Orientation (A4, F4/Folio, Letter - Portrait/Landscape)
+    const selectPrintPaperSize = document.getElementById('selectPrintPaperSize');
+    function applyPrintPaperSize(sizeVal) {
+      let styleEl = document.getElementById('dynamicPrintPageStyle');
+      if (!styleEl) {
+        styleEl = document.createElement('style');
+        styleEl.id = 'dynamicPrintPageStyle';
+        document.head.appendChild(styleEl);
+      }
+      styleEl.textContent = `@media print { @page { size: ${sizeVal || 'A4 landscape'}; margin: 8mm; } }`;
+    }
+    if (selectPrintPaperSize) {
+      applyPrintPaperSize(selectPrintPaperSize.value);
+      selectPrintPaperSize.addEventListener('change', (e) => {
+        applyPrintPaperSize(e.target.value);
+      });
+    }
+
+    // Mobile-First Workspace Navigation & More Sheet
+    document.body.classList.add('mobile-tab-penilaian');
+    const mobileMoreSheet = document.getElementById('mobileMoreSheet');
+    const mobileMoreOverlay = document.getElementById('mobileMoreOverlay');
+    const btnCloseMobileMore = document.getElementById('btnCloseMobileMore');
+
+    function setMobileTab(tabName) {
+      document.body.classList.remove('mobile-tab-penilaian', 'mobile-tab-rubrik', 'mobile-tab-kop', 'mobile-tab-stats');
+      document.body.classList.add(`mobile-tab-${tabName}`);
+      document.querySelectorAll('.mobile-nav-item').forEach((btn) => {
+        const t = btn.getAttribute('data-mobile-tab');
+        btn.classList.toggle('active', t === tabName || (tabName === 'penilaian' && t === 'siswa' && false));
+      });
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function closeMobileMore() {
+      if (mobileMoreSheet) mobileMoreSheet.classList.remove('open');
+      if (mobileMoreOverlay) mobileMoreOverlay.classList.remove('open');
+    }
+
+    document.querySelectorAll('.mobile-nav-item').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const tab = btn.getAttribute('data-mobile-tab');
+        if (tab === 'lainnya') {
+          if (mobileMoreSheet) mobileMoreSheet.classList.add('open');
+          if (mobileMoreOverlay) mobileMoreOverlay.classList.add('open');
+        } else if (tab === 'siswa') {
+          setMobileTab('penilaian');
+          const tbl = document.getElementById('tableSection');
+          if (tbl) tbl.scrollIntoView({ behavior: 'smooth' });
+        } else {
+          setMobileTab(tab);
+        }
+      });
+    });
+
+    if (mobileMoreOverlay) mobileMoreOverlay.addEventListener('click', closeMobileMore);
+    if (btnCloseMobileMore) btnCloseMobileMore.addEventListener('click', closeMobileMore);
+
+    document.querySelectorAll('.mobile-more-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const action = btn.getAttribute('data-more-action');
+        const triggerId = btn.getAttribute('data-more-trigger');
+        closeMobileMore();
+        if (action === 'kop') {
+          const kopEl = document.getElementById('kopSection');
+          if (kopEl) kopEl.classList.remove('mobile-collapsed');
+          setMobileTab('kop');
+        } else if (action === 'stats') {
+          setMobileTab('stats');
+        } else if (triggerId) {
+          const target = document.getElementById(triggerId);
+          if (target) target.click();
+        }
+      });
+    });
+
+    const mobileSelectPaperSize = document.getElementById('mobileSelectPaperSize');
+    const btnMobilePrintNow = document.getElementById('btnMobilePrintNow');
+    if (mobileSelectPaperSize) {
+      mobileSelectPaperSize.addEventListener('change', (e) => {
+        applyPrintPaperSize(e.target.value);
+        if (selectPrintPaperSize) selectPrintPaperSize.value = e.target.value;
+      });
+    }
+    if (btnMobilePrintNow) {
+      btnMobilePrintNow.addEventListener('click', () => {
+        if (mobileSelectPaperSize) applyPrintPaperSize(mobileSelectPaperSize.value);
+        closeMobileMore();
+        const printBtn = document.getElementById('btnPrintPDF');
+        if (printBtn) printBtn.click();
+      });
+    }
+
+    // Mobile Kop Accordion & Summary
+    const btnToggleKopMobile = document.getElementById('btnToggleKopMobile');
+    const kopSection = document.getElementById('kopSection');
+    const kopCollapsedSummary = document.getElementById('kopCollapsedSummary');
+    function updateKopSummary() {
+      if (!kopCollapsedSummary) return;
+      const sekolah = state.meta.sekolah || 'SMAN 2 Ciamis';
+      const kelas = state.selectedKelas === 'all' ? 'Semua Kelas' : state.selectedKelas;
+      const sport = rubricEngine.getSportName();
+      kopCollapsedSummary.innerText = `${sekolah} • ${kelas} • ${sport}`;
+    }
+    if (btnToggleKopMobile && kopSection) {
+      updateKopSummary();
+      btnToggleKopMobile.addEventListener('click', () => {
+        const isCollapsed = kopSection.classList.toggle('mobile-collapsed');
+        btnToggleKopMobile.setAttribute('aria-expanded', isCollapsed ? 'false' : 'true');
+        const icon = btnToggleKopMobile.querySelector('i');
+        const label = btnToggleKopMobile.querySelector('span');
+        if (icon) icon.className = isCollapsed ? 'fa-solid fa-chevron-down' : 'fa-solid fa-chevron-up';
+        if (label) label.innerText = isCollapsed ? 'Buka' : 'Tutup';
+        if (isCollapsed) updateKopSummary();
+      });
+    }
+
+    // Modern Sport Education Sidebar Navigation & Mobile Drawer
+    const portalSidebar = document.getElementById('portalSidebar');
+    const sidebarOverlay = document.getElementById('sidebarOverlay');
+    const btnToggleSidebar = document.getElementById('btnToggleSidebar');
+
+    function closeMobileSidebar() {
+      if (portalSidebar) portalSidebar.classList.remove('open');
+      if (sidebarOverlay) sidebarOverlay.classList.remove('open');
+    }
+
+    if (btnToggleSidebar && portalSidebar && sidebarOverlay) {
+      btnToggleSidebar.addEventListener('click', () => {
+        portalSidebar.classList.toggle('open');
+        sidebarOverlay.classList.toggle('open');
+      });
+      sidebarOverlay.addEventListener('click', closeMobileSidebar);
+    }
+
+    document.querySelectorAll('.sidebar-link').forEach((link) => {
+      link.addEventListener('click', () => {
+        const triggerId = link.getAttribute('data-trigger');
+        if (triggerId) {
+          const targetBtn = document.getElementById(triggerId);
+          if (targetBtn) targetBtn.click();
+        } else {
+          document.querySelectorAll('.sidebar-link').forEach((l) => l.classList.remove('active'));
+          link.classList.add('active');
+        }
+        closeMobileSidebar();
+      });
     });
     inputTanggal.addEventListener('input', (e) => {
       state.meta.tanggal = e.target.value;
@@ -2698,28 +3126,30 @@ document.addEventListener('DOMContentLoaded', () => {
             }
           ];
 
+          saveCurrentContextScores();
           rubricEngine.saveTopicCustomDefault(newKey, cleanName, ['Pemain', 'Perangkat Pertandingan'], initialCriteria);
           rubricEngine.setSportPreset(newKey);
 
-          clearAllStudentScores();
+          restoreContextScores();
           renderSportDropdownOptions();
           saveState();
           renderAll();
-          showToast(`Topik kustom baru "${cleanName}" berhasil dibuat (Nilai Kosong).`);
+          showToast(`Topik kustom baru "${cleanName}" berhasil dibuat.`);
         } else {
           renderSportDropdownOptions();
         }
         return;
       }
 
+      saveCurrentContextScores();
       rubricEngine.setSportPreset(selected);
       state.meta.olahraga = rubricEngine.getSportName();
       elDispOlahragaPrint.innerText = rubricEngine.getSportName();
 
-      clearAllStudentScores();
+      restoreContextScores();
       saveState();
       renderAll();
-      showToast(`Topik diganti ke ${rubricEngine.getSportName()} (Nilai Kosong).`);
+      showToast(`Topik diganti ke ${rubricEngine.getSportName()} (Data topik dimuat).`);
     });
 
     // KELOMPOK FILTER DROPDOWN CHANGE
@@ -2875,21 +3305,18 @@ document.addEventListener('DOMContentLoaded', () => {
 
           const targetStudents = state.students.filter(std => {
             if (state.selectedKelas !== 'all' && std.kelas !== state.selectedKelas) return false;
-            
-            if (isMatchMode) {
-              const loc = findStudentLocation(std.id);
-              const isStarter = loc && (loc.array === state.currentLineup.startersA || loc.array === state.currentLineup.startersB);
-              const isOfficial = loc && loc.obj === state.currentLineup.officials;
-              const inTargetGroup = (std.kelompok || 'Kelompok 1') === targetGroup;
-              return (isStarter || isOfficial) && inTargetGroup;
-            } else {
-              return (std.kelompok || 'Kelompok 1') === targetGroup;
-            }
+            return (std.kelompok || 'Kelompok 1') === targetGroup;
           });
 
-          const isCancel = targetStudents.length > 0 && targetStudents.every(std => std.scores[critId] === val);
+          if (targetStudents.length === 0) {
+            showToast(`Tidak ada anggota ${targetGroup} pada kelas aktif.`, 'error');
+            return;
+          }
+
+          const isCancel = targetStudents.length > 0 && targetStudents.every(std => std.scores && std.scores[critId] === val);
 
           targetStudents.forEach(std => {
+            if (!std.scores || typeof std.scores !== 'object') std.scores = {};
             if (isCancel) {
               delete std.scores[critId];
             } else {
@@ -3325,37 +3752,92 @@ document.addEventListener('DOMContentLoaded', () => {
 
       card.innerHTML = `
         <div class="crit-box-header">
-          <span class="crit-box-title">Judul Kriteria ${currentCount + 1}</span>
-          <button class="btn-trash-crit btn-remove-card" title="Hapus Kriteria"><i class="fa-solid fa-trash-can"></i></button>
+          <span class="crit-box-title">
+            <i class="fa-solid fa-list-check" style="color: #4f46e5;"></i> Kriteria #${currentCount + 1}
+          </span>
+          <div class="crit-header-actions">
+            <button type="button" class="btn-move-crit btn-move-up" title="Geser ke Atas">
+              <i class="fa-solid fa-chevron-up"></i>
+            </button>
+            <button type="button" class="btn-move-crit btn-move-down" title="Geser ke Bawah">
+              <i class="fa-solid fa-chevron-down"></i>
+            </button>
+            <button type="button" class="btn-trash-crit btn-remove-card" title="Hapus Kriteria">
+              <i class="fa-solid fa-trash-can"></i>
+            </button>
+          </div>
         </div>
-        <input type="text" class="crit-title-input input-crit-name" value="Kriteria Baru ${currentCount + 1}">
+        
+        <div>
+          <label style="font-size: 0.78rem; font-weight: 700; color: #475569; margin-bottom: 4px; display: block;">
+            Nama / Aspek Unjuk Kerja:
+          </label>
+          <input type="text" class="crit-title-input input-crit-name" value="Kriteria Baru ${currentCount + 1}" placeholder="Nama kriteria...">
+        </div>
         
         <div class="desc-field-group">
-          <label>Deskripsi 1</label>
-          <textarea class="desc-textarea input-desc-1">Melakukan dengan banyak kesalahan.</textarea>
+          <label><span class="desc-level-badge desc-level-1">Skor 1</span> Kurang / Berkembang</label>
+          <textarea class="desc-textarea input-desc-1" placeholder="Deskripsi unjuk kerja skor 1...">Melakukan dengan banyak kesalahan.</textarea>
         </div>
 
         <div class="desc-field-group">
-          <label>Deskripsi 2</label>
-          <textarea class="desc-textarea input-desc-2">Cukup bisa walau kurang konsisten.</textarea>
+          <label><span class="desc-level-badge desc-level-2">Skor 2</span> Cukup / Layak</label>
+          <textarea class="desc-textarea input-desc-2" placeholder="Deskripsi unjuk kerja skor 2...">Cukup bisa walau kurang konsisten.</textarea>
         </div>
 
         <div class="desc-field-group">
-          <label>Deskripsi 3</label>
-          <textarea class="desc-textarea input-desc-3">Menerapkan dengan akurasi baik.</textarea>
+          <label><span class="desc-level-badge desc-level-3">Skor 3</span> Baik / Cakap</label>
+          <textarea class="desc-textarea input-desc-3" placeholder="Deskripsi unjuk kerja skor 3...">Menerapkan dengan akurasi baik.</textarea>
         </div>
 
         <div class="desc-field-group">
-          <label>Deskripsi 4</label>
-          <textarea class="desc-textarea input-desc-4">Akurasi tinggi dan postur sempurna.</textarea>
+          <label><span class="desc-level-badge desc-level-4">Skor 4</span> Sangat Baik / Mahir</label>
+          <textarea class="desc-textarea input-desc-4" placeholder="Deskripsi unjuk kerja skor 4...">Akurasi tinggi dan postur sempurna.</textarea>
         </div>
       `;
 
-      card.querySelector('.btn-remove-card').addEventListener('click', () => card.remove());
+      card.querySelector('.btn-move-up').addEventListener('click', () => {
+        saveCurrentModalInputsToState();
+        renderRubricModalCards();
+      });
+      card.querySelector('.btn-move-down').addEventListener('click', () => {
+        saveCurrentModalInputsToState();
+        renderRubricModalCards();
+      });
+      card.querySelector('.btn-remove-card').addEventListener('click', () => {
+        card.remove();
+        saveCurrentModalInputsToState();
+        renderRubricModalCards();
+      });
+
       rubricCriteriaList.appendChild(card);
     });
 
-    // Save Dynamic Rubric (Including Topic Name Edit)
+    // Add Category Tab Button
+    const btnAddCategoryTab = document.getElementById('btnAddCategoryTab');
+    if (btnAddCategoryTab) {
+      btnAddCategoryTab.addEventListener('click', () => {
+        const newCat = prompt('Masukkan Nama Kategori Baru (contoh: Sikap & Karakter, Kebugaran Jasmani):');
+        if (newCat && newCat.trim().length > 0) {
+          const cleanCat = newCat.trim();
+          const currentCats = rubricEngine.getCategories();
+          if (!currentCats.includes(cleanCat)) {
+            saveCurrentModalInputsToState();
+            currentCats.push(cleanCat);
+            state.activeModalCategory = cleanCat;
+            renderRubricCategoryTabs();
+            renderRubricModalCards();
+            showToast(`Kategori baru "${cleanCat}" ditambahkan.`);
+          } else {
+            state.activeModalCategory = cleanCat;
+            renderRubricCategoryTabs();
+            renderRubricModalCards();
+          }
+        }
+      });
+    }
+
+    // Save Dynamic Rubric (Including Topic Name Edit & Real-Time Cloud Push)
     document.getElementById('btnSaveRubric').addEventListener('click', () => {
       triggerHapticFeedback();
       saveCurrentModalInputsToState();
@@ -3379,26 +3861,214 @@ document.addEventListener('DOMContentLoaded', () => {
       state.meta.olahraga = updatedTopicName;
       renderSportDropdownOptions();
 
+      // Otomatis push rubrik ke Firebase Realtime Database
+      if (window.RubricSync && window.RubricSync.isInitialized) {
+        window.RubricSync.pushToCloud(rubricEngine.customTopics, updatedTopicName);
+      }
+
       saveState();
       modalRubric.classList.remove('active');
       renderAll();
-      showToast(`Rubrik & Topik "${updatedTopicName}" berhasil disimpan!`);
+      showToast(`Rubrik "${updatedTopicName}" berhasil disimpan & disinkronkan ke Cloud!`);
     });
 
-    // Reset Rubric to Official Standard Button
+    // Reset Rubric to Official Standard Button (BUG FIXED)
     const btnResetRubric = document.getElementById('btnResetRubricDefault');
     if (btnResetRubric) {
       btnResetRubric.addEventListener('click', () => {
         triggerHapticFeedback();
-        if (confirm('Apakah Anda yakin ingin memulihkan kriteria rubrik ke standar resmi? ("Kriteria Baru 1" dan draf kriteria lainnya akan dibersihkan).')) {
+        if (confirm('Apakah Anda yakin ingin memulihkan kriteria rubrik ke standar resmi?')) {
           rubricEngine.resetCurrentSportToDefault();
+          inputModalTopicName.value = rubricEngine.getSportName();
           saveState();
-          renderRubricModalCriteria();
+          renderRubricCategoryTabs();
+          renderRubricModalCards();
           renderAll();
+          if (window.RubricSync && window.RubricSync.isInitialized) {
+            window.RubricSync.pushToCloud(rubricEngine.customTopics, rubricEngine.getSportName());
+          }
           showToast('Kriteria rubrik berhasil dipulihkan ke standar resmi!');
         }
       });
     }
+
+    // -------------------------------------------------------------
+    // REAL-TIME CLOUD SYNC & EXPORT / IMPORT CONTROLS
+    // -------------------------------------------------------------
+    const modalCloudSync = document.getElementById('cloudSyncModal');
+    const btnCloudSyncNav = document.getElementById('btnCloudSyncNav');
+    const btnOpenCloudSettings = document.getElementById('btnOpenCloudSettings');
+    const rubricSyncBadge = document.getElementById('rubricSyncBadge');
+    const btnCloseCloudModal = document.getElementById('btnCloseCloudModal');
+    const btnCancelCloudModal = document.getElementById('btnCancelCloudModal');
+    const btnSaveCloudSettings = document.getElementById('btnSaveCloudSettings');
+    const btnUseDefaultFirebase = document.getElementById('btnUseDefaultFirebase');
+    const btnManualPullCloud = document.getElementById('btnManualPullCloud');
+    const btnManualPushCloud = document.getElementById('btnManualPushCloud');
+    const btnExportRubricJson = document.getElementById('btnExportRubricJson');
+    const btnImportRubricJson = document.getElementById('btnImportRubricJson');
+    const inputRubricFile = document.getElementById('inputRubricFile');
+
+    function openCloudSyncModal() {
+      if (!window.RubricSync) return;
+      const cfg = window.RubricSync.getFirebaseConfig();
+      document.getElementById('inputSyncRoomKey').value = window.RubricSync.roomKey || 'SMAN2CIAMIS';
+      document.getElementById('inputSyncDeviceName').value = window.RubricSync.deviceName || '';
+      document.getElementById('inputFirebaseDbUrl').value = cfg.databaseURL || '';
+      document.getElementById('inputFirebaseApiKey').value = cfg.apiKey || '';
+      document.getElementById('inputFirebaseProjectId').value = cfg.projectId || '';
+      modalCloudSync.classList.add('active');
+    }
+
+    function closeCloudSyncModal() {
+      modalCloudSync.classList.remove('active');
+    }
+
+    if (btnCloudSyncNav) btnCloudSyncNav.addEventListener('click', openCloudSyncModal);
+    if (btnOpenCloudSettings) btnOpenCloudSettings.addEventListener('click', openCloudSyncModal);
+    if (rubricSyncBadge) rubricSyncBadge.addEventListener('click', openCloudSyncModal);
+    if (btnCloseCloudModal) btnCloseCloudModal.addEventListener('click', closeCloudSyncModal);
+    if (btnCancelCloudModal) btnCancelCloudModal.addEventListener('click', closeCloudSyncModal);
+
+    if (btnUseDefaultFirebase) {
+      btnUseDefaultFirebase.addEventListener('click', () => {
+        document.getElementById('inputFirebaseDbUrl').value = 'https://asesmen-autentik-bola-voli-default-rtdb.asia-southeast1.firebasedatabase.app';
+        document.getElementById('inputFirebaseProjectId').value = 'asesmen-autentik-bola-voli';
+        const currKey = document.getElementById('inputFirebaseApiKey').value;
+        if (!currKey) {
+          document.getElementById('inputFirebaseApiKey').placeholder = 'Masukkan API Key Firebase Anda';
+        }
+        showToast('Template konfigurasi default diterapkan.');
+      });
+    }
+
+    if (btnSaveCloudSettings) {
+      btnSaveCloudSettings.addEventListener('click', async () => {
+        const room = document.getElementById('inputSyncRoomKey').value.trim();
+        const devName = document.getElementById('inputSyncDeviceName').value.trim();
+        const dbUrl = document.getElementById('inputFirebaseDbUrl').value.trim();
+        const apiKey = document.getElementById('inputFirebaseApiKey').value.trim();
+        const projId = document.getElementById('inputFirebaseProjectId').value.trim();
+
+        if (!room) {
+          alert('Kode Ruang Sinkronisasi tidak boleh kosong!');
+          return;
+        }
+
+        window.RubricSync.setRoomKey(room);
+        if (devName) window.RubricSync.setDeviceName(devName);
+
+        const cfg = {
+          databaseURL: dbUrl,
+          apiKey: apiKey,
+          projectId: projId,
+          authDomain: `${projId}.firebaseapp.com`,
+          storageBucket: `${projId}.appspot.com`
+        };
+
+        window.RubricSync.saveFirebaseConfig(cfg);
+        const ok = window.RubricSync.init();
+
+        if (ok) {
+          showToast(`Cloud Sync berhasil dihubungkan ke Ruang "${room}"!`);
+        } else {
+          showToast(`Pengaturan disimpan. Menunggu koneksi...`);
+        }
+        closeCloudSyncModal();
+      });
+    }
+
+    if (btnManualPullCloud) {
+      btnManualPullCloud.addEventListener('click', async () => {
+        try {
+          btnManualPullCloud.disabled = true;
+          btnManualPullCloud.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Menarik...';
+          await window.RubricSync.pullFromCloud();
+          showToast('Berhasil menarik rubrik terbaru dari Cloud!');
+          closeCloudSyncModal();
+        } catch (err) {
+          alert(err.message);
+        } finally {
+          btnManualPullCloud.disabled = false;
+          btnManualPullCloud.innerHTML = '<i class="fa-solid fa-cloud-arrow-down"></i> Tarik Cloud';
+        }
+      });
+    }
+
+    if (btnManualPushCloud) {
+      btnManualPushCloud.addEventListener('click', async () => {
+        try {
+          btnManualPushCloud.disabled = true;
+          btnManualPushCloud.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Mengirim...';
+          const ok = await window.RubricSync.pushToCloud(rubricEngine.customTopics, rubricEngine.getSportName());
+          if (ok) {
+            showToast('Rubrik lokal berhasil diunggah ke Cloud!');
+            closeCloudSyncModal();
+          } else {
+            alert('Gagal mengirim ke Cloud. Periksa apakah API Key & Database URL sudah benar.');
+          }
+        } catch (err) {
+          alert(err.message);
+        } finally {
+          btnManualPushCloud.disabled = false;
+          btnManualPushCloud.innerHTML = '<i class="fa-solid fa-cloud-arrow-up"></i> Kirim Cloud';
+        }
+      });
+    }
+
+    if (btnExportRubricJson) {
+      btnExportRubricJson.addEventListener('click', () => {
+        if (window.RubricSync) {
+          window.RubricSync.exportRubricsToFile();
+          showToast('File cadangan rubrik (.json) berhasil diunduh!');
+        }
+      });
+    }
+
+    if (btnImportRubricJson && inputRubricFile) {
+      btnImportRubricJson.addEventListener('click', () => {
+        inputRubricFile.click();
+      });
+
+      inputRubricFile.addEventListener('change', async (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        try {
+          await window.RubricSync.importRubricsFromFile(file);
+          renderSportDropdownOptions();
+          renderTableHeader();
+          renderStudentRows();
+          renderStats();
+          if (modalRubric.classList.contains('active')) {
+            renderRubricCategoryTabs();
+            renderRubricModalCards();
+          }
+          showToast(`Berhasil mengimpor rubrik dari file "${file.name}"!`);
+        } catch (err) {
+          alert('Gagal mengimpor file: ' + err.message);
+        } finally {
+          inputRubricFile.value = '';
+        }
+      });
+    }
+
+    // Real-Time Listener: Ketika perangkat lain memperbarui rubrik
+    window.addEventListener('pjok_rubrics_cloud_synced', (e) => {
+      renderSportDropdownOptions();
+      renderTableHeader();
+      renderStudentRows();
+      renderStats();
+      renderIntervalBadges();
+      renderMatchEvidencePrint();
+      if (modalRubric.classList.contains('active')) {
+        inputModalTopicName.value = rubricEngine.getSportName();
+        renderRubricCategoryTabs();
+        renderRubricModalCards();
+      }
+      const sender = e.detail && e.detail.updatedBy ? e.detail.updatedBy : 'Perangkat lain';
+      const topic = e.detail && e.detail.topicName ? `"${e.detail.topicName}"` : '';
+      showToast(`⚡ Rubrik ${topic} diperbarui secara real-time dari ${sender}!`);
+    });
 
     // Import Modal
     document.getElementById('btnImportData').addEventListener('click', () => modalImport.classList.add('active'));

@@ -368,6 +368,7 @@ class RubricEngine {
   saveAllTopicPresets() {
     try {
       localStorage.setItem('pjok_topic_custom_presets', JSON.stringify(this.customTopics));
+      window.dispatchEvent(new CustomEvent('pjok_rubrics_updated', { detail: this.customTopics }));
     } catch (e) {
       console.warn('Could not save topic presets', e);
     }
@@ -485,10 +486,20 @@ class RubricEngine {
   }
 
   getCriteria(categoryFilter = null) {
+    const list = this.topicData.kriteria || [];
     if (!categoryFilter) {
-      return this.topicData.kriteria;
+      const pemain = [];
+      const perangkat = [];
+      list.forEach(c => {
+        if ((c.category || '').toLowerCase().includes('perangkat')) {
+          perangkat.push(c);
+        } else {
+          pemain.push(c);
+        }
+      });
+      return [...pemain, ...perangkat];
     }
-    return this.topicData.kriteria.filter(c => c.category === categoryFilter);
+    return list.filter(c => c.category === categoryFilter);
   }
 
   setCriteria(newCriteriaList) {
