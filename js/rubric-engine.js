@@ -543,37 +543,49 @@ class RubricEngine {
    */
   classifyStudentDynamicScore(scoresMap) {
     if (!scoresMap || Object.keys(scoresMap).length === 0) {
-      return { label: 'Belum Dinilai', code: 'Unscored', badgeClass: 'badge-secondary', totalScore: 0, maxPossible: 0 };
+      return { label: 'Belum Dinilai', code: 'Unscored', badgeClass: 'badge-secondary', totalScore: 0, maxPossible: 0, pemainScore: 0, pemainMax: 0, perangkatScore: 0, perangkatMax: 0 };
     }
 
-    const criteriaList = this.topicData.kriteria;
-    let totalScore = 0;
-    let maxPossible = 0;
-    let scoredCriteriaCount = 0;
-    let hasPerangkatScore = false;
-    let perangkatCriteriaCount = 0;
+    const criteriaList = this.topicData.kriteria || [];
+    let pemainScore = 0;
+    let pemainCount = 0;
+    let perangkatScore = 0;
+    let perangkatCount = 0;
 
     criteriaList.forEach(c => {
       const val = scoresMap[c.id] || 0;
       if (val > 0) {
-        totalScore += val;
-        scoredCriteriaCount++;
-        if (c.category === 'Perangkat Pertandingan') {
-          hasPerangkatScore = true;
-          perangkatCriteriaCount++;
+        const isPerangkat = (c.category || '').toLowerCase().includes('perangkat');
+        if (isPerangkat) {
+          perangkatScore += val;
+          perangkatCount++;
         } else {
-          maxPossible += 4;
+          pemainScore += val;
+          pemainCount++;
         }
       }
     });
 
-    if (scoredCriteriaCount === 0) {
-      return { label: 'Belum Dinilai', code: 'Unscored', badgeClass: 'badge-secondary', totalScore: 0, maxPossible: 0 };
+    if (pemainCount === 0 && perangkatCount === 0) {
+      return { label: 'Belum Dinilai', code: 'Unscored', badgeClass: 'badge-secondary', totalScore: 0, maxPossible: 0, pemainScore: 0, pemainMax: 0, perangkatScore: 0, perangkatMax: 0 };
     }
 
-    // Jika siswa HANYA dinilai sebagai perangkat (tidak ada nilai pemain sama sekali)
-    if (maxPossible === 0 && hasPerangkatScore) {
-      maxPossible = perangkatCriteriaCount * 4;
+    const pemainMax = pemainCount * 4;
+    const perangkatMax = perangkatCount * 4;
+    const hasPerangkatScore = perangkatCount > 0;
+
+    let totalScore = 0;
+    let maxPossible = 0;
+
+    if (pemainCount > 0) {
+      maxPossible = pemainMax;
+      // Bonus proporsional Perangkat Pertandingan (maksimal +5% dari skor maksimal pemain, tidak melebihi maxPossible)
+      const bonus = hasPerangkatScore ? (perangkatScore / perangkatMax) * (pemainMax * 0.05) : 0;
+      totalScore = Math.min(maxPossible, Math.round((pemainScore + bonus) * 10) / 10);
+    } else {
+      // Siswa hanya dinilai sebagai perangkat pertandingan
+      maxPossible = perangkatMax;
+      totalScore = perangkatScore;
     }
 
     const intervals = this.getIntervals(maxPossible);
@@ -591,6 +603,10 @@ class RubricEngine {
 
     resultClassification.totalScore = totalScore;
     resultClassification.maxPossible = maxPossible;
+    resultClassification.pemainScore = pemainScore;
+    resultClassification.pemainMax = pemainMax;
+    resultClassification.perangkatScore = perangkatScore;
+    resultClassification.perangkatMax = perangkatMax;
     resultClassification.hasPerangkatScore = hasPerangkatScore;
 
     return resultClassification;
